@@ -17,7 +17,15 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - name: Test local log times and rebuild HUD package
+        shell: pwsh
+        run: |
+          dotnet run --project tests/time/TimeChecks.csproj
+          if ($LASTEXITCODE -ne 0) { throw 'Time regression checks failed' }
+          ./tools/Build-HudPackage.ps1
       - name: Build Setup.exe
         # Configuration checks do not run the interactive installer.
         shell: pwsh

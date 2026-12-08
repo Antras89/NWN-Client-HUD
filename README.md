@@ -22,6 +22,8 @@ This repairs the log location; it does not change NWN logging settings. The manu
 
 ## Features
 
+Game log timestamps are interpreted in the player's Windows local timezone. Earlier HUD builds assumed Central European time, making new effects appear expired or last too long for players elsewhere. Update the HUD binaries to receive this fix; selecting a log or character alone does not repair it.
+
 - Reads the NWN chat log and tracks effect applications, removals, expirations, and status-effect timer reports.
 - Organizes active effects into **Stances**, **Healing**, **Defensive**, **Buffs**, **Debuffs**, and **Other Effects**.
 - Shows effect icons and remaining-time counters, with optional duration bars and full-row timer bars.
@@ -40,6 +42,8 @@ This repairs the log location; it does not change NWN logging settings. The manu
 Pushing to `add-hud-installer` builds the Windows x64 `Setup.exe` and `Update.exe` and publishes them, together with the installer package, to the latest GitHub Release. Pushing a `v*` tag publishes versioned release assets. Pull requests build both executables without publishing a release.
 
 The self-contained Windows x64 installers use .NET 8 and do not require a separate runtime installation.
+
+The HUD itself targets .NET Desktop Runtime 10. Its complete source is now under `hud/`; the missing files were recovered from the previously distributed assembly, with the supplied source files retained. `tools/Build-HudPackage.ps1` rebuilds the HUD binaries and source inside the package while preserving the catalogs, icons and neutral configuration defaults. CI runs timezone regression checks and rebuilds the package before building Setup and Update.
 
 ### Missing file picker or manually damaged settings
 
