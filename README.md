@@ -14,7 +14,7 @@ The latest release also includes `NWN-HUD-Defensive-installer.zip` for users who
 
 ### Game log unavailable despite logging being enabled
 
-Run the updated Setup or Update. If the saved log path is missing or unreadable, it asks you to select the actual active `nwclientLog1.txt` (the file containing your effect messages). Existing readable paths are retained. The selection is saved, with the previous settings backed up as `settings.json.before-log-repair`; learned durations and other preferences are preserved.
+Run the updated Setup or Update. If the saved log path is missing or unreadable, it asks you to select the actual active `nwclientLog1.txt` (the file containing your effect messages). Existing readable paths are retained. The selection is saved, with the previous settings backed up as `settings.json.before-log-repair-<unique-id>`; learned durations and other preferences are preserved.
 
 New packages no longer include a player's name or a machine-specific Documents path. The original accidentally bundled profile is cleared when its missing path is repaired. After entering the game and activating a skill, use **Settings > Check character name** if the HUD has no character selected. Canceling file selection leaves the updated files installed; rerun Setup or Update to finish configuration.
 
@@ -40,3 +40,9 @@ This repairs the log location; it does not change NWN logging settings. The manu
 Pushing to `add-hud-installer` builds the Windows x64 `Setup.exe` and `Update.exe` and publishes them, together with the installer package, to the latest GitHub Release. Pushing a `v*` tag publishes versioned release assets. Pull requests build both executables without publishing a release.
 
 The self-contained Windows x64 installers use .NET 8 and do not require a separate runtime installation.
+
+### Missing file picker or manually damaged settings
+
+Download a fresh Setup.exe or Update.exe from the latest release. An older updater does not update its own running executable. The corrected installers keep Windows file dialogs on the STA entry thread, including after downloading an update. Completion is reported only after log configuration and launching the HUD.
+
+If settings.json contains invalid JSON (for example an unescaped Windows path), the installer offers to reset settings with confirmation, keeps a uniquely named backup of the original file, and leaves learned.json untouched. Use the file picker rather than editing JSON paths by hand. The in-game HUD menus are unchanged in this installer-only fix.
