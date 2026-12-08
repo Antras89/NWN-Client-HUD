@@ -42,6 +42,7 @@ internal static class Program
             ApplyPackage(archive, target, installDefaults: true);
             MessageBox.Show("NWN Client HUD has been installed or updated. A desktop shortcut is ready.", "NWN Client HUD Setup", MessageBoxButtons.OK, MessageBoxIcon.Information);
 #endif
+            ConfigureGameLog(target);
             Process.Start(new ProcessStartInfo(Path.Combine(target, "NWN.ClientHUD.exe")) { UseShellExecute = true });
         }
         catch (Exception ex)
@@ -152,6 +153,38 @@ internal static class Program
             }
             throw;
         }
+    }
+
+    private static void ConfigureGameLog(string target)
+    {
+        var path = Path.Combine(target, "settings.json");
+        var settings = System.Text.Json.Nodes.JsonNode.Parse(File.Exists(path) ? File.ReadAllText(path) : "{}")!.AsObject();
+        var saved = settings["LogPath"]?.GetValue<string>();
+        if (CanReadLog(saved)) return;
+        var suggested = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Neverwinter Nights", "logs", "nwclientLog1.txt");
+        using var picker = new OpenFileDialog
+        {
+            Title = "Select your active NWN game log (nwclientLog1.txt)",
+            Filter = "Game logs (*.txt;*.log)|*.txt;*.log|All files (*.*)|*.*",
+            CheckFileExists = true,
+            FileName = File.Exists(suggested) ? suggested : "nwclientLog1.txt"
+        };
+        MessageBox.Show("Select the game log that contains your current effect messages. Logging may be enabled even when the HUD points to a different file.\n\nIf no log exists yet, start NWN, then run Setup or Update again.", "NWN Client HUD - Game log", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        if (picker.ShowDialog() != DialogResult.OK)
+            throw new InvalidOperationException("The HUD files were updated, but game log selection was cancelled. Run Setup or Update again to finish configuration.");
+        if (!CanReadLog(picker.FileName)) throw new IOException("The selected game log cannot be read. Check its permissions and run Setup or Update again.");
+        var changed = LogConfiguration.Repair(settings, picker.FileName);
+        var temp = path + ".setup-tmp";
+        File.WriteAllText(temp, changed.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+        if (File.Exists(path)) File.Replace(temp, path, path + ".before-log-repair", true);
+        else File.Move(temp, path);
+    }
+
+    private static bool CanReadLog(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return false;
+        try { using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete); return true; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { return false; }
     }
 
     private static bool HashMatches(string existing, byte[] bytes)
