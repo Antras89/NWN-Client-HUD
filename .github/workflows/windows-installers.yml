@@ -2,7 +2,7 @@ name: Build Windows installers
 
 on:
   pull_request:
-    branches: [add-hud-installer]
+    branches: [main, add-hud-installer]
   push:
     branches: [add-hud-installer]
     tags: ['v*']
@@ -19,6 +19,7 @@ jobs:
         with:
           dotnet-version: 8.0.x
       - name: Build Setup.exe
+        # Configuration checks do not run the interactive installer.
         shell: pwsh
         run: >-
           dotnet publish installer/Installer.csproj --configuration Release --runtime win-x64 --self-contained true
@@ -33,6 +34,8 @@ jobs:
           -p:InstallerMode=Update
           -p:PublishSingleFile=true -p:IncludeAllContentForSelfExtract=true
           --output dist/update
+      - name: Check configuration migration and package defaults
+        run: dotnet run --project tests/ConfigurationChecks.csproj
       - name: Name installer executables
         shell: pwsh
         run: |

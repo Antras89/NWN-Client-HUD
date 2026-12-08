@@ -12,6 +12,14 @@ Download [**Update.exe**](https://github.com/Antras89/NWN-Client-HUD/releases/la
 
 The latest release also includes `NWN-HUD-Defensive-installer.zip` for users who prefer to install manually with PowerShell.
 
+### Game log unavailable despite logging being enabled
+
+Run the updated Setup or Update. If the saved log path is missing or unreadable, it asks you to select the actual active `nwclientLog1.txt` (the file containing your effect messages). Existing readable paths are retained. The selection is saved, with the previous settings backed up as `settings.json.before-log-repair`; learned durations and other preferences are preserved.
+
+New packages no longer include a player's name or a machine-specific Documents path. The original accidentally bundled profile is cleared when its missing path is repaired. After entering the game and activating a skill, use **Settings > Check character name** if the HUD has no character selected. Canceling file selection leaves the updated files installed; rerun Setup or Update to finish configuration.
+
+This repairs the log location; it does not change NWN logging settings. The manual PowerShell installer asks for the active log path when needed as well.
+
 ## Features
 
 - Reads the NWN chat log and tracks effect applications, removals, expirations, and status-effect timer reports.
