@@ -22,32 +22,40 @@ internal static class Program
     private static readonly string[] PreservedFiles = ["settings.json", "learned.json"];
 
     [STAThread]
-    private static async Task Main()
+    private static void Main(string[] args)
     {
         try
         {
+            // Keep every Windows dialog and COM call on this STA thread. There is no
+            // UI synchronization context here, so awaiting in Main would resume on MTA.
+            if (args.Contains("--check-dialog-thread"))
+            {
+                Task.Delay(20).GetAwaiter().GetResult();
+                if (Thread.CurrentThread.GetApartmentState() != ApartmentState.STA)
+                    throw new InvalidOperationException("Installer dialogs require an STA thread.");
+                return;
+            }
             var target = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), InstallRelativePath);
 #if UPDATE_MODE
             if (!Directory.Exists(target) || !File.Exists(Path.Combine(target, "NWN.ClientHUD.exe")))
                 throw new InvalidOperationException("NWN Client HUD is not installed. Download and run Setup.exe first.");
-            var archive = await DownloadLatestPackageAsync();
+            using var archive = DownloadLatestPackageAsync().GetAwaiter().GetResult();
             ApplyPackage(archive, target, installDefaults: false);
-            MessageBox.Show("NWN Client HUD is up to date.", "NWN Client HUD Updater", MessageBoxButtons.OK, MessageBoxIcon.Information);
 #else
             using var payload = Assembly.GetExecutingAssembly().GetManifestResourceStream("payload.zip")
                 ?? throw new InvalidOperationException("Installer payload is missing.");
             using var archive = new MemoryStream();
-            await payload.CopyToAsync(archive);
+            payload.CopyTo(archive);
             archive.Position = 0;
             ApplyPackage(archive, target, installDefaults: true);
-            MessageBox.Show("NWN Client HUD has been installed or updated. A desktop shortcut is ready.", "NWN Client HUD Setup", MessageBoxButtons.OK, MessageBoxIcon.Information);
 #endif
             ConfigureGameLog(target);
-            Process.Start(new ProcessStartInfo(Path.Combine(target, "NWN.ClientHUD.exe")) { UseShellExecute = true });
+            Process.Start(new ProcessStartInfo(Path.Combine(target, "NWN.ClientHUD.exe")) { UseShellExecute = true, WorkingDirectory = target });
+            MessageBox.Show("NWN Client HUD has been updated and started. If no character is selected, activate a skill and use Settings > Check character name.", "NWN Client HUD", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch (Exception ex)
         {
-            MessageBox.Show(ex.Message, "NWN Client HUD", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            if (!args.Contains("--check-dialog-thread")) MessageBox.Show(ex.Message, "NWN Client HUD", MessageBoxButtons.OK, MessageBoxIcon.Error);
             Environment.ExitCode = 1;
         }
     }
@@ -158,7 +166,15 @@ internal static class Program
     private static void ConfigureGameLog(string target)
     {
         var path = Path.Combine(target, "settings.json");
-        var settings = System.Text.Json.Nodes.JsonNode.Parse(File.Exists(path) ? File.ReadAllText(path) : "{}")!.AsObject();
+        System.Text.Json.Nodes.JsonObject settings;
+        try { settings = LogConfiguration.Parse(File.Exists(path) ? File.ReadAllText(path) : "{}"); }
+        catch (JsonException)
+        {
+            if (MessageBox.Show("settings.json is not valid. This can happen when a Windows path is typed directly into JSON. Create fresh settings and select your game log? Your existing file will be backed up and learned effect durations will be kept.",
+                "NWN Client HUD - Repair settings", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+                throw new InvalidOperationException("Settings were not changed. Run this installer again when you are ready to repair them.");
+            settings = new System.Text.Json.Nodes.JsonObject { ["Character"] = "" };
+        }
         var saved = settings["LogPath"]?.GetValue<string>();
         if (CanReadLog(saved)) return;
         var suggested = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Neverwinter Nights", "logs", "nwclientLog1.txt");
@@ -176,7 +192,7 @@ internal static class Program
         var changed = LogConfiguration.Repair(settings, picker.FileName);
         var temp = path + ".setup-tmp";
         File.WriteAllText(temp, changed.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
-        if (File.Exists(path)) File.Replace(temp, path, path + ".before-log-repair", true);
+        if (File.Exists(path)) File.Replace(temp, path, path + ".before-log-repair-" + Guid.NewGuid().ToString("N"), true);
         else File.Move(temp, path);
     }
 

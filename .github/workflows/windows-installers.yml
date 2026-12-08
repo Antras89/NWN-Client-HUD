@@ -36,6 +36,13 @@ jobs:
           --output dist/update
       - name: Check configuration migration and package defaults
         run: dotnet run --project tests/ConfigurationChecks.csproj
+      - name: Verify installer dialog threads
+        shell: pwsh
+        run: |
+          foreach ($exe in @('dist/setup/NWNClientHUDInstaller.exe', 'dist/update/NWNClientHUDInstaller.exe')) {
+            $process = Start-Process -FilePath $exe -ArgumentList '--check-dialog-thread' -PassThru -Wait
+            if ($process.ExitCode -ne 0) { throw "Installer STA check failed: $exe" }
+          }
       - name: Name installer executables
         shell: pwsh
         run: |
